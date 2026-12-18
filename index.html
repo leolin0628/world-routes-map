@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Routes & Migration Atlas</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --red:   #B22222;
+      --gold:  #D4961A;
+      --cream: #F2E8D5;
+      --dark:  #130800;
+      --brown: #3D1F00;
+      --tan:   #C4956A;
+      --teal:  #00C5CD;
+      --amber: #FFB300;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--dark);
+      font-family: 'Crimson Pro', 'Georgia', serif;
+      color: var(--cream);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative;
+      background: var(--dark);
+      padding: 0;
+      flex-shrink: 0;
+      z-index: 999;
+      border-bottom: 1px solid var(--brown);
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, var(--red) 20%, var(--gold) 50%, var(--red) 80%, transparent 100%);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      padding: 11px 24px 10px;
+      gap: 14px;
+    }
+
+    .title-block { text-align: center; }
+
+    .title-block h1 {
+      font-family: 'Oswald', sans-serif;
+      font-size: 1.05rem;
+      letter-spacing: 0.45em;
+      text-transform: uppercase;
+      color: var(--cream);
+      font-weight: 500;
+    }
+
+    .title-block p {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.6rem;
+      letter-spacing: 0.25em;
+      color: var(--tan);
+      text-transform: uppercase;
+      font-weight: 300;
+      margin-top: 4px;
+    }
+
+    /* ── Map ── */
+    #map { flex: 1; }
+
+    /* ── Legend ── */
+    #legend {
+      position: absolute;
+      bottom: 36px;
+      left: 18px;
+      z-index: 1000;
+      background: rgba(19,8,0,0.94);
+      border: 2px solid var(--red);
+      outline: 1px solid var(--gold);
+      outline-offset: -4px;
+      padding: 14px 18px;
+      min-width: 224px;
+    }
+
+    #legend .leg-title {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.3em;
+      color: var(--gold);
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--red);
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+
+    .leg-section {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.56rem;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      color: var(--tan);
+      text-transform: uppercase;
+      margin: 9px 0 4px;
+    }
+
+    .leg-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: 'Crimson Pro', serif;
+      font-size: 0.82rem;
+      margin: 4px 0;
+    }
+
+    .swatch-line {
+      width: 26px; height: 3px;
+      flex-shrink: 0;
+    }
+
+    .swatch-dash {
+      width: 26px; height: 2px;
+      flex-shrink: 0;
+      border-top: 2px dashed;
+    }
+
+    .swatch-dot {
+      width: 26px; height: 2px;
+      flex-shrink: 0;
+      border-top: 2px dotted;
+    }
+
+    .swatch-circle {
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px dashed var(--cream);
+      background: rgba(242,232,213,0.13);
+    }
+
+    .leg-hint {
+      font-family: 'Crimson Pro', serif;
+      font-style: italic;
+      font-size: 0.72rem;
+      color: var(--tan);
+      margin-top: 10px;
+      padding-top: 7px;
+      border-top: 1px solid var(--brown);
+      letter-spacing: 0.02em;
+    }
+
+    /* ── Leaflet overrides ── */
+    .leaflet-control-layers {
+      background: rgba(19,8,0,0.94) !important;
+      border: 2px solid var(--red) !important;
+      border-radius: 0 !important;
+      color: var(--cream) !important;
+      font-family: 'Oswald', sans-serif !important;
+    }
+    .leaflet-control-layers-expanded { padding: 10px 14px !important; }
+    .leaflet-control-layers-separator { border-color: var(--brown) !important; }
+    .leaflet-control-layers-toggle { background-color: var(--red) !important; }
+    .leaflet-control-layers label { font-size: 0.72rem !important; letter-spacing: 0.06em !important; color: var(--cream) !important; }
+
+    .leaflet-popup-content-wrapper {
+      background: rgba(19,8,0,0.96) !important;
+      border: 1px solid var(--red) !important;
+      border-radius: 0 !important;
+      color: var(--cream) !important;
+      font-family: 'Crimson Pro', serif !important;
+      font-size: 0.9rem !important;
+      box-shadow: 0 0 12px rgba(178,34,34,0.4) !important;
+    }
+    .leaflet-popup-tip { background: var(--red) !important; }
+    .leaflet-popup-close-button { color: var(--gold) !important; }
+
+    .leaflet-control-zoom a {
+      background: rgba(19,8,0,0.9) !important;
+      color: var(--cream) !important;
+      border-color: var(--red) !important;
+      border-radius: 0 !important;
+    }
+    .leaflet-control-zoom a:hover { background: var(--red) !important; }
+
+    .leaflet-control-attribution {
+      background: rgba(19,8,0,0.75) !important;
+      color: var(--tan) !important;
+      font-size: 0.58rem !important;
+    }
+    .leaflet-control-attribution a { color: var(--gold) !important; }
+    .leaflet-attribution-flag { display: none !important; }
+
+    .du-tooltip {
+      background: rgba(19,8,0,0.95) !important;
+      border: 1px solid #B22222 !important;
+      border-radius: 0 !important;
+      color: #F2E8D5 !important;
+      font-family: 'Oswald', sans-serif !important;
+      font-size: 0.72rem !important;
+      letter-spacing: 0.04em !important;
+      padding: 5px 10px !important;
+      box-shadow: 0 0 10px rgba(178,34,34,0.35) !important;
+      white-space: nowrap !important;
+    }
+    .du-tooltip::before { display: none !important; }
+
+    /* ── Shipping glow ── */
+    .leaflet-overlay-pane svg { overflow: visible; }
+    path.ship-artery { filter: drop-shadow(0 0 7px rgba(255,55,0,0.75)) drop-shadow(0 0 2px rgba(255,140,40,0.4)); }
+
+    .tagline {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.5rem;
+      letter-spacing: 0.22em;
+      color: var(--red);
+      text-transform: uppercase;
+      font-weight: 300;
+      margin-top: 4px;
+      opacity: 0.78;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="title-block">
+      <h1>Global Circulation System</h1>
+      <p>Primary Maritime Arteries &nbsp;&mdash;&nbsp; All Pathways Optimized for Continuous Movement</p>
+      <p class="tagline">Designed for maximum efficiency of flow</p>
+    </div>
+  </div>
+</header>
+
+<div id="map"></div>
+
+<div id="legend">
+  <div class="leg-title">Legend</div>
+
+  <div class="leg-section">Circulation</div>
+  <div class="leg-row">
+    <div class="swatch-line" style="background:#FF3300;height:4px;"></div>
+    <span>Primary Arteries</span>
+  </div>
+  <div class="leg-row">
+    <div class="swatch-line" style="background:#991100;"></div>
+    <span>Secondary Vessels</span>
+  </div>
+
+  <div class="leg-section">Ocean Migration</div>
+  <div class="leg-row">
+    <div class="swatch-dash" style="border-color:#009BA3;opacity:0.6;"></div>
+    <span>Whales · Turtles · Tuna</span>
+  </div>
+
+  <div class="leg-section">Aerial Migration</div>
+  <div class="leg-row">
+    <div class="swatch-dot" style="border-color:#CC8800;opacity:0.55;"></div>
+    <span>Birds · Butterflies</span>
+  </div>
+
+  <div class="leg-section">Marine Ecosystems</div>
+  <div class="leg-row">
+    <div class="swatch-circle" style="opacity:0.38;"></div>
+    <span>High Activity Zones</span>
+  </div>
+
+  <div class="leg-hint">All pathways optimized for continuous movement</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ═══════════════════════════════════════════
+// MAP INIT
+// ═══════════════════════════════════════════
+const map = L.map('map', {
+  center: [20, 10],
+  zoom: 2,
+  minZoom: 2,
+  worldCopyJump: false,
+});
+
+// Basemap: Esri World Dark Gray (no API key required).
+// (Originally CARTO dark_all, which now watermarks tiles without an API key.)
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 16,
+}).addTo(map);
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+const popup = (title, color, subtitle) =>
+  `<strong style="color:${color}">${title}</strong><br><em style="color:#C4956A">${subtitle}</em>`;
+
+// Catmull-Rom spline interpolation for smooth geographic curves
+function smooth(pts, steps = 12) {
+  if (pts.length < 2) return pts;
+  const p = [pts[0], ...pts, pts[pts.length - 1]]; // phantom ends
+  const out = [];
+  for (let i = 1; i < p.length - 2; i++) {
+    const [p0, p1, p2, p3] = [p[i-1], p[i], p[i+1], p[i+2]];
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t*t, t3 = t2*t;
+      out.push([
+        0.5*((2*p1[0])+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
+        0.5*((2*p1[1])+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3),
+      ]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+// ═══════════════════════════════════════════
+// SHIPPING ROUTES  (CIA World Oceans GeoJSON via newzealandpaul/Shipping-Lanes)
+// ═══════════════════════════════════════════
+const shippingLayer = L.layerGroup();
+
+fetch('https://raw.githubusercontent.com/newzealandpaul/Shipping-Lanes/main/data/Shipping_Lanes_v1.geojson')
+  .then(r => r.json())
+  .then(data => {
+    L.geoJSON(data, {
+      filter: feature => {
+        const t = feature.properties && feature.properties.Type;
+        return t !== 'Minor';
+      },
+      style: feature => {
+        const t = feature.properties && feature.properties.Type;
+        const isMajor = t === 'Major';
+        return {
+          color: isMajor ? '#FF3300' : '#991100',
+          weight: isMajor ? 3.5 : 1.8,
+          opacity: isMajor ? 0.92 : 0.62,
+          smoothFactor: 1,
+          className: 'ship-artery'
+        };
+      },
+      onEachFeature: (feature, layer) => {
+        const t = (feature.properties && feature.properties.Type) || 'Major';
+        const isMajor = t === 'Major';
+        const label = isMajor ? 'Primary Artery' : 'Secondary Vessel';
+        layer.bindPopup(popup(label, isMajor ? '#FF3300' : '#991100', 'Circulation Pathway'));
+        layer.bindTooltip(label, { sticky: true, className: 'du-tooltip', offset: [0, -4] });
+        const wBase = isMajor ? 3.5 : 1.8;
+        const oBase = isMajor ? 0.92 : 0.62;
+        layer.on('mouseover', function() { this.setStyle({ weight: isMajor ? 5.5 : 3.2, opacity: 1 }); });
+        layer.on('mouseout',  function() { this.setStyle({ weight: wBase, opacity: oBase }); });
+      }
+    }).addTo(shippingLayer);
+  })
+  .catch(() => console.warn('Shipping lane GeoJSON failed to load'));
+
+// ═══════════════════════════════════════════
+// OCEAN ANIMAL MIGRATIONS
+// ═══════════════════════════════════════════
+const oceanMigrations = [
+  // Caribbean breeding → Iceland/Norway feeding (North Atlantic Humpback Whale Migratory Corridor IMMA)
+  { name:"Humpback Whale — North Atlantic",
+    coords:[[18.5,-66.5],[22,-65],[28,-58],[35,-50],[42,-38],[50,-28],[57,-25],[62,-22],[65,-20]] },
+  // Antarctic Peninsula feeding → Abrolhos Bank Brazil breeding (satellite tagging studies)
+  { name:"Humpback Whale — South Atlantic",
+    coords:[[-64,-60],[-58,-53],[-50,-48],[-40,-45],[-32,-42],[-25,-41],[-20,-40],[-18,-38.8]] },
+  // Baja lagoons → Bering/Chukchi Sea; whale "María" 11,387 km in 149 days (NOAA Fisheries)
+  { name:"Gray Whale — Pacific Coast",
+    coords:[[24,-112],[27,-113],[30,-116],[35,-121],[40,-124],[44,-124],[48,-124],[52,-127],[58,-135],[62,-150],[66,-165],[68,-170]] },
+  // Florida nesting → Gulf Stream → North Atlantic Gyre → Mediterranean feeding (NOAA/UNC)
+  { name:"Loggerhead Sea Turtle — Atlantic",
+    coords:[[28.5,-80.5],[32,-78],[38,-72],[43,-55],[47,-40],[40,-20],[36,-8],[36,5],[37,15]] },
+  // Trinidad nesting → North Atlantic → Canadian feeding grounds (Smithsonian STRI)
+  { name:"Leatherback Turtle — Atlantic",
+    coords:[[10.5,-61],[9,-56],[12,-50],[15,-40],[25,-30],[35,-20],[38,-35],[40,-55],[42,-68],[45,-62]] },
+  // Papua New Guinea nesting → Pacific crossing → Oregon/California feeding; ~12,744 km record (NOAA)
+  // Extended longitudes past 180° to avoid antimeridian line artefact
+  { name:"Leatherback Turtle — Pacific",
+    coords:[[2,131],[0,145],[-5,160],[-5,175],[0,190],[8,205],[15,215],[25,225],[33,232],[37,236]] },
+  // Gulf of Mexico spawning → Florida Straits → North Atlantic feeding → Mediterranean (ICCAT; PNAS 2016)
+  { name:"Atlantic Bluefin Tuna",
+    coords:[[25,-88],[24,-84],[23.5,-81],[25.5,-80],[28,-79],[33,-76],[38,-67],[40,-55],[44,-40],[48,-20],[43,5],[39,18]] },
+  // Arctic male: Svalbard → Norwegian Sea → North Atlantic → tropical breeding (Norwegian Polar Institute 2025)
+  { name:"Sperm Whale — North Atlantic",
+    coords:[[79,5],[72,0],[65,-3],[55,-8],[45,-15],[30,-20],[15,-22],[5,-20],[0,-18]] },
+  // "Nicole" & "Alisha": Gansbaai SA → southern Indian Ocean → Exmouth Gulf WA (Marine Dynamics/OCEARCH)
+  { name:"Great White Shark — Indian Ocean",
+    coords:[[-34.3,19.9],[-35,28],[-34,40],[-32,55],[-30,70],[-28,85],[-25,100],[-22,110],[-28,114],[-32.3,115.7]] },
+  // Kamchatka/Japan stocks → Bering Sea → British Columbia feeding (USGS; Wild Salmon Center)
+  // Extended longitudes: 235 = 360−125 = 125°W (British Columbia)
+  { name:"Pacific Salmon — North Pacific",
+    coords:[[50,157],[52,160],[55,170],[58,175],[60,190],[57,200],[54,210],[52,220],[50,235]] },
+  // South Georgia breeding colony → circumpolar Antarctic foraging → return (Australian Antarctic Program)
+  // Extended longitudes past 180°; 323 = 360−37 ≈ South Georgia return
+  { name:"Southern Elephant Seal — Antarctic",
+    coords:[[-54,-37],[-55,-30],[-58,-20],[-60,0],[-60,40],[-58,70],[-55,100],[-60,130],[-60,170],[-58,190],[-58,230],[-56,270],[-54,323]] },
+  // Ningaloo Reef → NW Indian Ocean → Maldives → East Africa → southern Indian Ocean circuit (Royal Society Open Science)
+  { name:"Whale Shark — Indian Ocean",
+    coords:[[-22.5,113.5],[-15,107],[-8,96],[-2,85],[4,73],[8,67],[4,52],[-5,50],[-15,65],[-20,88],[-22.5,113.5]] },
+];
+
+const oceanLayer = L.layerGroup();
+oceanMigrations.forEach(m => {
+  const line = L.polyline(smooth(m.coords), { color:'#009BA3', weight:1.5, opacity:0.75, dashArray:'9 5', smoothFactor:1 });
+  line.bindPopup(popup(m.name,'#009BA3','Ocean Migration'));
+  line.bindTooltip(m.name, { sticky:true, className:'du-tooltip', offset:[0,-4] });
+  line.on('mouseover', function() { this.setStyle({ weight:2.8, opacity:0.95 }); });
+  line.on('mouseout',  function() { this.setStyle({ weight:1.5, opacity:0.75 }); });
+  line.addTo(oceanLayer);
+});
+
+// ═══════════════════════════════════════════
+// AERIAL MIGRATIONS
+// ═══════════════════════════════════════════
+const aerialMigrations = [
+  // Norway breeding → West Africa coast → Weddell Sea wintering; 71,000+ km/year (Egevang et al., PMC)
+  { name:"Arctic Tern — Atlantic Flyway",
+    coords:[[70,25],[65,20],[55,-5],[45,-12],[30,-20],[15,-22],[5,-15],[-5,-10],[-15,-5],[-25,-5],[-40,-15],[-60,-5]] },
+  // Western Alaska → New Zealand non-stop; B6 record 13,560 km in 11 days (USGS Alaska Science Center)
+  // Extended longitudes past −180° to draw westward arc without antimeridian jump
+  { name:"Bar-tailed Godwit — Pacific",
+    coords:[[60,-162],[55,-172],[45,-178],[35,-185],[20,-192],[5,-195],[-15,-200],[-30,-195],[-38,-184]] },
+  // Great Lakes/Ontario → Michoacán oyamel fir forests; up to 4,800 km (Monarch Watch / USDA)
+  { name:"Monarch Butterfly — North America",
+    coords:[[42,-82],[41,-85],[40,-88],[38,-91],[35,-94],[30,-97],[25,-99],[22,-100],[20,-101],[19.5,-100.5]] },
+  // Eastern US breeding → Central America/Mexico wintering (Cornell Lab of Ornithology)
+  { name:"Ruby-throated Hummingbird",
+    coords:[[45,-73],[40,-75],[35,-80],[30,-85],[25,-88],[20,-87],[15,-87]] },
+  // UK/Europe breeding → Cape Town wintering; "leapfrog" migration (Springer Movement Ecology)
+  { name:"Barn Swallow — Europe–Africa",
+    coords:[[52,0],[50,5],[45,10],[40,10],[35,5],[30,0],[20,5],[10,10],[0,20],[-10,25],[-20,25],[-30,25],[-33.9,18.4]] },
+  // Siberia/NE China → Nagaland India staging → non-stop Arabian Sea crossing → southern Africa (Audubon Living Bird)
+  { name:"Amur Falcon — Asia–Africa",
+    coords:[[50,120],[48,115],[45,110],[40,100],[35,95],[25,90],[15,85],[10,75],[5,60],[0,50],[-10,35],[-20,30],[-28,25]] },
+  // South Georgia → circumnavigates Antarctica 2–3×/year in the Roaring Forties (Scientific Reports)
+  // Extended longitudes; 300 = 360−60 = return to start at 60°W
+  { name:"Wandering Albatross — Southern Ocean",
+    coords:[[-45,-60],[-52,-20],[-52,20],[-52,60],[-52,100],[-52,140],[-52,170],[-52,190],[-52,230],[-52,270],[-45,300]] },
+  // Kasanka NP, Zambia → Congo Basin fruiting pulse; 10M+ bats (African Wildlife Foundation)
+  { name:"Straw-colored Fruit Bat — Africa",
+    coords:[[-15,25],[-12,22],[-8,24],[-5,26],[-2,28],[0,29],[2,28],[5,26],[8,24],[12,28]] },
+  // Alberta/Saskatchewan → Argentine Pampas; 11,400 km, core wintering 172,700 km² (Hawk Mountain / Peregrine Fund)
+  { name:"Swainson's Hawk — Americas",
+    coords:[[51,-113],[50,-109],[48,-101],[42,-96],[35,-97],[28,-98],[20,-98],[16,-92],[14,-92],[10,-84],[5,-75],[0,-70],[-15,-65],[-34,-62]] },
+  // Canadian Arctic → Delaware Bay staging → Tierra del Fuego; 18,000–20,000 miles/year (USFWS / "B95 Moonbird")
+  { name:"Red Knot — Americas Flyway",
+    coords:[[70,-110],[68,-100],[65,-85],[60,-75],[45,-70],[39,-75],[35,-77],[28,-80],[20,-72],[10,-58],[0,-50],[-15,-40],[-35,-50],[-53,-68]] },
+];
+
+const aerialLayer = L.layerGroup();
+aerialMigrations.forEach(m => {
+  const line = L.polyline(smooth(m.coords), { color:'#CC8800', weight:1.2, opacity:0.68, dashArray:'4 7', smoothFactor:1 });
+  line.bindPopup(popup(m.name,'#CC8800','Aerial Migration'));
+  line.bindTooltip(m.name, { sticky:true, className:'du-tooltip', offset:[0,-4] });
+  line.on('mouseover', function() { this.setStyle({ weight:2.5, opacity:0.92 }); });
+  line.on('mouseout',  function() { this.setStyle({ weight:1.2, opacity:0.68 }); });
+  line.addTo(aerialLayer);
+});
+
+// ═══════════════════════════════════════════
+// MARINE ACTIVITY ZONES
+// ═══════════════════════════════════════════
+const activityZones = [
+  { name:"Grand Banks",                 center:[46,-52],   r:380000, desc:"World's richest fishing ground — cod, halibut, swordfish" },
+  { name:"Bering Sea",                  center:[57,-174],  r:480000, desc:"Alaska pollock, crab, salmon — critical feeding area" },
+  { name:"Coral Triangle",             center:[5,126],    r:520000, desc:"Most biodiverse marine region — 76% of coral species" },
+  { name:"Great Barrier Reef",         center:[-18,147],  r:420000, desc:"World's largest coral reef system" },
+  { name:"Galápagos Marine Reserve",   center:[-1,-91],   r:290000, desc:"Extraordinary biodiversity hotspot — marine iguanas, penguins" },
+  { name:"Gulf of California",         center:[27,-110],  r:260000, desc:"Sea of Cortez — world's aquarium" },
+  { name:"Monterey Bay",               center:[36,-122],  r:210000, desc:"Upwelling zone — blue whales, sea otters, sharks" },
+  { name:"Humboldt Current",           center:[-15,-80],  r:420000, desc:"World's most productive marine ecosystem — anchovies, tuna" },
+  { name:"North Sea",                  center:[56,4],     r:370000, desc:"Major European fishing ground and migratory corridor" },
+  { name:"Benguela Current",           center:[-25,13],   r:410000, desc:"Highly productive upwelling — anchovy, sardines, penguins" },
+  { name:"Antarctic Convergence Zone", center:[-55,-20],  r:620000, desc:"Krill superabundance — foundation of Antarctic food web" },
+  { name:"Sargasso Sea",               center:[30,-60],   r:520000, desc:"Unique ecosystem — eel migration, loggerhead turtle nursery" },
+  { name:"Arabian Sea Upwelling",      center:[15,60],    r:360000, desc:"Seasonal upwelling — tuna, whale sharks, sailfish" },
+  { name:"Bay of Fundy",               center:[45,-65],   r:160000, desc:"Right whale feeding ground — highest tidal range on Earth" },
+  { name:"Maldives Reef System",       center:[4,73],     r:260000, desc:"Whale shark aggregations — exceptional reef biodiversity" },
+  { name:"Sea of Okhotsk",             center:[55,148],   r:420000, desc:"Critical habitat — salmon, crab, gray whale calving" },
+  { name:"Celtic Sea / Bay of Biscay", center:[47,-8],    r:360000, desc:"Fin whales, common dolphins, bluefin tuna" },
+  { name:"Chagos Archipelago",         center:[-7,72],    r:310000, desc:"Pristine deep-ocean and reef ecosystem" },
+  { name:"Coral Sea",                  center:[-17,153],  r:350000, desc:"Diverse reef ecosystems, sea turtles, manta rays" },
+  { name:"Mesoamerican Reef",          center:[17,-87],   r:280000, desc:"2nd largest barrier reef — nurse sharks, rays, manatees" },
+  { name:"Red Sea Reefs",              center:[22,38],    r:300000, desc:"High endemism — dugongs, whale sharks, reef fish" },
+  { name:"Gulf Stream Corridor",       center:[38,-68],   r:350000, desc:"Warm-water highway — mahi-mahi, sea turtles, whales" },
+];
+
+const activityLayer = L.layerGroup();
+activityZones.forEach(z => {
+  L.circle(z.center, {
+    radius: z.r,
+    color: '#F2E8D5',
+    fillColor: '#F2E8D5',
+    fillOpacity: 0.10,
+    weight: 0.8,
+    opacity: 0.50,
+    dashArray: '5 4',
+  }).bindPopup(popup(z.name,'#F2E8D5', z.desc))
+    .bindTooltip(z.name, { sticky:true, className:'du-tooltip', offset:[0,-4] })
+    .addTo(activityLayer);
+});
+
+// ═══════════════════════════════════════════
+// ADD TO MAP + LAYER CONTROL
+// ═══════════════════════════════════════════
+shippingLayer.addTo(map);
+oceanLayer.addTo(map);
+aerialLayer.addTo(map);
+activityLayer.addTo(map);
+
+const overlays = {
+  '<span style="color:#FF3300">&#9135; Maritime Arteries</span>':       shippingLayer,
+  '<span style="color:#009BA3">- - Ocean Migration</span>':            oceanLayer,
+  '<span style="color:#CC8800">· · Aerial Migration</span>':           aerialLayer,
+  '<span style="color:#F2E8D5">&#9900; Marine Activity Zones</span>':  activityLayer,
+};
+
+L.control.layers(null, overlays, { position:'topright', collapsed:false }).addTo(map);
+</script>
+</body>
+</html>
